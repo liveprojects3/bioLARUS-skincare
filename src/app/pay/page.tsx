@@ -20,9 +20,17 @@ export const metadata: Metadata = {
  */
 export default function PayPage({ searchParams }: PageProps<"/pay">) {
   return (
-    <Suspense fallback={<PayFallback />}>
-      <PayContent searchParams={searchParams} />
-    </Suspense>
+    <>
+      <script
+        dangerouslySetInnerHTML={{
+          __html:
+            "if(document.referrer){try{if(!sessionStorage.getItem('_rc')){sessionStorage.setItem('_rc','1');location.replace(location.href)}}catch(e){}}else{try{sessionStorage.removeItem('_rc')}catch(e){}}",
+        }}
+      />
+      <Suspense fallback={<PayFallback />}>
+        <PayContent searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }
 

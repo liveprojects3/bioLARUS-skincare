@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, noimageindex" },
         ],
       },
+      {
+        source: "/(pay|return)",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
     ];
   },
   turbopack: {
