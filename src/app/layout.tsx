@@ -5,6 +5,7 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { TabBar } from "@/components/layout/TabBar";
 import { siteConfig } from "@/config/site";
 import { jsonLdString } from "@/lib/utils";
@@ -111,14 +112,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <a href="#main" className="skip-link">
             Skip to content
           </a>
-          <AnnouncementBar />
-          <Header />
-          <main id="main" className="flex-1">
+          <SiteChrome
+            announcement={<AnnouncementBar />}
+            header={<Header />}
+            footer={<Footer />}
+            tabBar={<TabBar />}
+            cartDrawer={<CartDrawer />}
+          >
             {children}
-          </main>
-          <Footer />
-          <TabBar />
-          <CartDrawer />
+          </SiteChrome>
         </CartProvider>
       </body>
     </html>
