@@ -1,7 +1,7 @@
 // A long-running test rig: boots WordPress + WooCommerce and the fake gateway ONCE and keeps them
 // up, so test runs don't each pay the multi-minute boot.
 //
-//   terminal 1:  npm run rig            (or: npm run rig:prod, a shop configured like the live one)
+//   terminal 1:  npm run rig
 //   terminal 2:  npm run test:rig      (and repeat as often as you like)
 //
 // The plugin is mounted from disk, so edits to its PHP are picked up on the next request.
@@ -16,11 +16,8 @@ const gateway = await startFakeGateway({
   shopWebhookUrl: 'http://127.0.0.1:9400/wp-json/hosted-card/v1/webhook',
   allowedOrigin: 'http://127.0.0.1:9400',
 });
-// --prod mirrors the live shop: HPOS order storage, the Checkout BLOCK on a classic theme (Hello
-// Elementor), and customers must be logged in.
-const mode = process.argv.includes('--prod') ? 'prod' : 'legacy';
-console.log(`Booting the ${mode} rig...`);
-const wp = await bootWordPress({ gatewayUrl: 'http://127.0.0.1:4010', secret: SECRET, withAffiliatly: true, mode });
+console.log('Booting the rig...');
+const wp = await bootWordPress({ gatewayUrl: 'http://127.0.0.1:4010', secret: SECRET, withAffiliatly: true });
 
 // A tiny local-only door so a test process can run PHP inside the booted site.
 const door = http.createServer(async (req, res) => {
@@ -38,7 +35,7 @@ const door = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ ok: false, error: e.message }));
   }
 });
-door.listen(RIG_PORT, '127.0.0.1', () => console.log(`RIG READY (${mode}): site ${wp.url}, gateway :4010, php door :${RIG_PORT}`));
+door.listen(RIG_PORT, '127.0.0.1', () => console.log(`RIG READY: site ${wp.url}, gateway :4010, php door :${RIG_PORT}`));
 
 const stop = async () => {
   door.close();

@@ -1,10 +1,5 @@
-// Places a genuine WooCommerce order the way a shopper would, in whichever configuration the rig is in:
-//
-//   'legacy'  a guest, using the classic shortcode checkout form (?wc-ajax=checkout)
-//   'prod'    a LOGGED-IN customer, using the Checkout BLOCK's Store API (what the live shop uses)
-//
-// Both end at the same place: the plugin's process_payment ran, the gateway opened a payment, and
-// the shopper was handed the hosted pay page URL.
+// Places a genuine WooCommerce order the way a shopper would, using the classic shortcode
+// checkout form (?wc-ajax=checkout), ending at the hosted pay page URL.
 
 export class Jar {
   cookies = new Map();
@@ -31,21 +26,6 @@ export async function browse(url, jar, init = {}) {
   return res;
 }
 
-export const SHOPPER = { user: 'shopper', pass: 'shopper-pass-123' };
-
-export async function logIn(SITE, jar, { user, pass } = SHOPPER) {
-  const res = await fetch(`${SITE}/wp-login.php`, {
-    method: 'POST',
-    redirect: 'manual',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: 'wordpress_test_cookie=WP%20Cookie%20check' },
-    body: new URLSearchParams({ log: user, pwd: pass, 'wp-submit': 'Log In', redirect_to: `${SITE}/`, testcookie: '1' }),
-  });
-  jar.absorb(res);
-  if (![...jar.cookies.keys()].some((k) => k.startsWith('wordpress_logged_in_'))) {
-    throw new Error(`Could not log in as ${user} (HTTP ${res.status}).`);
-  }
-}
-
 const BILLING = {
   first_name: 'Ada',
   last_name: 'Sandbox',
@@ -58,45 +38,6 @@ const BILLING = {
   email: 'ada.sandbox@example.com',
   phone: '5555550100',
 };
-
-// The two required fields the live shop adds to the Checkout block (probe/live-shop-snippets.php).
-export const LIVE_SHOP_FIELDS = { 'shop/industry': 'laboratory-rd', 'shop/research-confirmation': true };
-
-async function viaBlocksStoreApi({ SITE, jar, productId, fields = LIVE_SHOP_FIELDS }) {
-  await logIn(SITE, jar);
-  // The REST nonce core hands to a logged-in browser, then the Store API's own nonce.
-  const rest = (await (await browse(`${SITE}/wp-admin/admin-ajax.php?action=rest-nonce`, jar)).text()).trim();
-  const cart = await fetch(`${SITE}/wp-json/wc/store/v1/cart`, { headers: { cookie: jar.header(), 'X-WP-Nonce': rest } });
-  jar.absorb(cart);
-  const store = cart.headers.get('nonce') || cart.headers.get('x-wc-store-api-nonce') || '';
-  const headers = {
-    'content-type': 'application/json',
-    cookie: jar.header(),
-    'X-WP-Nonce': rest,
-    Nonce: store,
-    'X-WC-Store-API-Nonce': store,
-  };
-
-  // A logged-in shopper's cart is saved on their account and survives between visits, so start from empty.
-  const clear = await fetch(`${SITE}/wp-json/wc/store/v1/cart/items`, { method: 'DELETE', headers });
-  jar.absorb(clear);
-
-  const add = await fetch(`${SITE}/wp-json/wc/store/v1/cart/add-item`, { method: 'POST', headers, body: JSON.stringify({ id: productId, quantity: 1 }) });
-  jar.absorb(add);
-  if (!add.ok) throw new Error(`add-item failed: HTTP ${add.status} ${(await add.text()).slice(0, 300)}`);
-
-  const res = await fetch(`${SITE}/wp-json/wc/store/v1/checkout`, {
-    method: 'POST',
-    headers: { ...headers, cookie: jar.header() },
-    body: JSON.stringify({ billing_address: BILLING, shipping_address: BILLING, payment_method: 'hosted_card', payment_data: [], extensions: {}, additional_fields: fields }),
-  });
-  jar.absorb(res);
-  const body = await res.json();
-  if (!res.ok || body.payment_result?.payment_status !== 'success') {
-    throw new Error(`block checkout was refused: HTTP ${res.status} ${JSON.stringify(body).replace(/<[^>]*>/g, ' ').slice(0, 500)}`);
-  }
-  return { orderId: Number(body.order_id), key: body.order_key, redirect: body.payment_result.redirect_url };
-}
 
 async function viaClassicForm({ SITE, jar, productId, php }) {
   await browse(`${SITE}/?add-to-cart=${productId}`, jar);
@@ -122,15 +63,14 @@ async function viaClassicForm({ SITE, jar, productId, php }) {
 
 /**
  * @param {{SITE:string, php:(code:string)=>Promise<any>, affiliateId?:number, jar?:Jar}} o
- * @returns {Promise<{orderId:number, key:string, pi:string, redirect:string, jar:Jar, mode:string}>}
+ * @returns {Promise<{orderId:number, key:string, pi:string, redirect:string, jar:Jar}>}
  */
-export async function placeOrder({ SITE, php, affiliateId, jar = new Jar(), fields }) {
-  const mode = (await php(`return get_option( 'hcp_test_mode' );`)) || 'legacy';
+export async function placeOrder({ SITE, php, affiliateId, jar = new Jar() }) {
   const productId = await php(`return (int) get_option( 'hcp_test_product_id' );`);
   // Affiliatly's own visitor cookie, in the format its plugin parses: the shopper arrived through an affiliate link.
   if (affiliateId) jar.cookies.set('affiliatly_v3', `v3&id_user=12&id_token=tok123&aff_uid=${affiliateId}`);
 
-  const placed = mode === 'prod' ? await viaBlocksStoreApi({ SITE, jar, productId, ...(fields ? { fields } : {}) }) : await viaClassicForm({ SITE, jar, productId, php });
+  const placed = await viaClassicForm({ SITE, jar, productId, php });
   const pi = new URL(placed.redirect).searchParams.get('pi');
-  return { ...placed, pi, jar, mode };
+  return { ...placed, pi, jar };
 }

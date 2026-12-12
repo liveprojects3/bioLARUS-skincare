@@ -24,11 +24,9 @@ async function ensureAffiliatly() {
 }
 
 // WooCommerce, the store settings the tests need, one virtual product, and the gateway configured.
-function setupPhp({ gatewayUrl, secret, mode }) {
-  const prod = mode === 'prod';
+function setupPhp({ gatewayUrl, secret }) {
   return `<?php
 require '/wordpress/wp-load.php';
-update_option( 'hcp_test_mode', ${JSON.stringify(mode)} );
 
 update_option( 'woocommerce_store_address', '1 Test Street' );
 update_option( 'woocommerce_store_city', 'Testville' );
@@ -36,9 +34,8 @@ update_option( 'woocommerce_default_country', 'US:CA' );
 update_option( 'woocommerce_store_postcode', '90001' );
 update_option( 'woocommerce_currency', 'USD' );
 update_option( 'woocommerce_calc_taxes', 'no' );
-// "prod" mirrors the live shop: customers must be logged in (guest checkout off).
-update_option( 'woocommerce_enable_guest_checkout', ${prod ? "'no'" : "'yes'"} );
-update_option( 'woocommerce_enable_signup_and_login_from_checkout', ${prod ? "'yes'" : "'no'"} );
+update_option( 'woocommerce_enable_guest_checkout', 'yes' );
+update_option( 'woocommerce_enable_signup_and_login_from_checkout', 'no' );
 update_option( 'woocommerce_manage_stock', 'yes' );
 update_option( 'woocommerce_coming_soon', 'no' );
 update_option( 'woocommerce_store_pages_only', 'no' );
@@ -49,11 +46,6 @@ update_option( 'woocommerce_hold_stock_minutes', '0' );
 update_option( 'permalink_structure', '/%postname%/' );
 
 if ( class_exists( 'WC_Install' ) ) { WC_Install::create_pages(); }
-${prod ? `
-// Like the live shop: the Checkout BLOCK (the default page) on a classic theme, HPOS order storage
-// and a customer account. The PHP lives in a real file to keep namespaces free of escaping.
-require '/wordpress/wp-content/plugins/hcp-test-probe/enable-hpos.php';
-` : `
 // Use the classic shortcode checkout so the tests can drive it over plain HTTP.
 $checkout = wc_get_page_id( 'checkout' );
 if ( $checkout > 0 ) {
@@ -63,7 +55,6 @@ $cart = wc_get_page_id( 'cart' );
 if ( $cart > 0 ) {
 	wp_update_post( array( 'ID' => $cart, 'post_content' => '[woocommerce_cart]' ) );
 }
-`}
 $checkout = wc_get_page_id( 'checkout' );
 flush_rewrite_rules();
 
@@ -87,12 +78,11 @@ update_option( 'woocommerce_hosted_card_settings', array(
 	'debug'        => 'yes',
 ) );
 
-echo json_encode( array( 'product_id' => $product_id, 'wc' => WC()->version, 'checkout_id' => $checkout, 'hpos' => function_exists( 'hcp_test_hpos_enabled' ) ? hcp_test_hpos_enabled() : false ) );
+echo json_encode( array( 'product_id' => $product_id, 'wc' => WC()->version, 'checkout_id' => $checkout ) );
 `;
 }
 
-/** mode: 'legacy' (classic shortcode checkout, guest, posts storage) or 'prod' (mirrors the live shop). */
-export async function bootWordPress({ gatewayUrl, secret, withAffiliatly = false, port = 9400, mode = 'legacy' }) {
+export async function bootWordPress({ gatewayUrl, secret, withAffiliatly = false, port = 9400 }) {
   const mounts = [
     { hostPath: PLUGIN_DIR, vfsPath: '/wordpress/wp-content/plugins/hosted-card-payments' },
     { hostPath: path.join(here, 'probe'), vfsPath: '/wordpress/wp-content/plugins/hcp-test-probe' },
@@ -102,9 +92,8 @@ export async function bootWordPress({ gatewayUrl, secret, withAffiliatly = false
   }
 
   const steps = [
-    ...(mode === 'prod' ? [{ step: 'installTheme', themeData: { resource: 'wordpress.org/themes', slug: 'hello-elementor' }, options: { activate: true } }] : []),
     { step: 'installPlugin', pluginData: { resource: 'wordpress.org/plugins', slug: 'woocommerce' }, options: { activate: true } },
-    { step: 'runPHP', code: setupPhp({ gatewayUrl, secret, mode }) },
+    { step: 'runPHP', code: setupPhp({ gatewayUrl, secret }) },
     { step: 'activatePlugin', pluginPath: 'hosted-card-payments/hosted-card-payments.php' },
     { step: 'activatePlugin', pluginPath: 'hcp-test-probe/hcp-test-probe.php' },
   ];

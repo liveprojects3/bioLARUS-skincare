@@ -6,11 +6,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// The production-like rig also runs the snippets the live shop has (required checkout fields).
-if ( 'prod' === get_option( 'hcp_test_mode' ) && file_exists( __DIR__ . '/live-shop-snippets.php' ) ) {
-	require_once __DIR__ . '/live-shop-snippets.php';
-}
-
 /**
  * Appends a record. Each record is its own option row, so several PHP workers writing at the same
  * moment can never overwrite each other (a read-modify-write on one option could drop entries and

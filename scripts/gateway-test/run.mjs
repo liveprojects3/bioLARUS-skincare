@@ -80,7 +80,7 @@ const c1 = await r1.json();
 check("create ok -> 200 with paymentIntentId + payUrl", r1.status === 200 && /^pi_/.test(c1.paymentIntentId) && c1.payUrl === `http://localhost:3100/pay?pi=${c1.paymentIntentId}`, JSON.stringify(c1));
 const pi = stripe.intents.get(c1.paymentIntentId);
 check("amount + currency stored exactly", pi.amount === 12995 && pi.currency === "usd");
-check("description names the real seller, not Biolarus Health", /^Test Shop order 7013$/.test(pi.description), pi.description);
+check("description has only the order number, no store name", /^Order 7013$/.test(pi.description), pi.description);
 check("metadata holds only the order id + order number + return position (no store id)", pi.metadata.orderId === ORDER && pi.metadata.orderNumber === "7013" && !("storeId" in pi.metadata) && Object.keys(pi.metadata).sort().join() === "orderId,orderNumber,returnOrigin,returnPath", JSON.stringify(Object.keys(pi.metadata)));
 check("store address is NOT stored (only an index + path)", pi.metadata.returnOrigin === "0" && pi.metadata.returnPath === "/checkout/order-received/1234/?key=wc_order_abc" && !JSON.stringify(pi.metadata).includes("localhost"));
 

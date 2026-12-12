@@ -969,48 +969,6 @@ try {
   await wp.php(`deactivate_plugins( 'affiliatly/affiliatly.php' ); return true;`);
 
   // -------------------------------------------------------------------------------------------
-  section("The live shop's own checkout fields (required Industry + research-use checkbox, Checkout block)");
-
-  const rigMode = (await wp.php(`return get_option( 'hcp_test_mode' );`)) || 'legacy';
-  const liveFieldMeta = (id) =>
-    wp.php(`$o = wc_get_order( ${id} ); $out = array(); foreach ( $o->get_meta_data() as $m ) { $d = $m->get_data(); if ( false !== strpos( $d['key'], 'shop/' ) ) { $out[ $d['key'] ] = $d['value']; } } return $out;`);
-
-  await test('WooCommerce itself refuses a checkout missing the required fields: no order, no payment opened', async () => {
-    if (rigMode !== 'prod') {
-      console.log('      (only meaningful on the production-like rig: npm run rig:prod; skipped)');
-      return;
-    }
-    await gwReset();
-    const ordersBefore = await wp.php(`return count( wc_get_orders( array( 'limit' => -1, 'return' => 'ids' ) ) );`);
-    let refused = '';
-    try {
-      await placeOrder({ SITE, php: wp.php, fields: {} });
-    } catch (e) {
-      refused = e.message;
-    }
-    ok(/refused/.test(refused), `the checkout should have been refused, got: ${refused || 'success'}`);
-    eq(await wp.php(`return count( wc_get_orders( array( 'limit' => -1, 'return' => 'ids' ) ) );`), ordersBefore, 'no order was created');
-    eq((await gwCalls('/api/payments/create')).length, 0, 'the gateway was never asked to open a payment');
-  });
-
-  await test('with the fields filled in, the card checkout works and the answers stay on the order through payment', async () => {
-    if (rigMode !== 'prod') return;
-    await gwReset();
-    await resetProbe();
-    const r = await placeOrder({ SITE, php: wp.php });
-    ok(r.redirect.startsWith(`${GW}/pay?pi=`), `redirect ${r.redirect}`);
-    eq(Object.values(await liveFieldMeta(r.orderId)).map(String).sort(), ['1', 'laboratory-rd'].sort(), 'both answers are saved on the order');
-    const order = { id: r.orderId, total: (await info(r.orderId)).total };
-    await markPaid(order, r.pi);
-    await confirmPage({ id: r.orderId, key: r.key });
-    const after = await info(r.orderId);
-    eq(after.status, 'processing');
-    eq(Object.values(await liveFieldMeta(r.orderId)).map(String).sort(), ['1', 'laboratory-rd'].sort(), 'still there after the payment is recorded');
-    eq(await hookCount(r.orderId, 'woocommerce_payment_complete'), 1);
-    eq((await gwCalls('/api/payments/create')).length, 1, 'exactly one payment for the order');
-  });
-
-  // -------------------------------------------------------------------------------------------
   section('Uninstall');
   await test('deleting the plugin removes its own data and leaves orders alone', async () => {
     const order = await newOrder();

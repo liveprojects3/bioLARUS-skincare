@@ -6,8 +6,7 @@
   "scripts": {
     "test": "node run-tests.mjs",
     "rig": "node rig.mjs",
-    "test:rig": "node run-tests.mjs --rig",
-    "rig:prod": "node rig.mjs --prod"
+    "test:rig": "node run-tests.mjs --rig"
   },
   "devDependencies": {
     "@wp-playground/cli": "^3.1.0",

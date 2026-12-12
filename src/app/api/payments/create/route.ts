@@ -49,8 +49,6 @@ export async function POST(req: Request) {
       return new Response("Only USD payments are accepted", { status: 400 });
     }
 
-    // Only a position among the registered origins and a path are kept on the Stripe payment, never the
-    // store's own web address (see encodeReturnUrl).
     const encodedReturn = encodeReturnUrl(returnUrl, store);
     if (!encodedReturn) return new Response("returnUrl must be on a registered store address", { status: 400 });
 
@@ -63,11 +61,10 @@ export async function POST(req: Request) {
       amount: amountCents,
       currency: "usd",
       automatic_payment_methods: { enabled: true },
-      // The description names the real seller, never this site.
       description:
         typeof description === "string" && description.trim()
           ? description.trim().slice(0, 200)
-          : `${store.name} order ${shownNumber ?? orderId}`,
+          : `Order ${shownNumber ?? orderId}`,
       ...(typeof customerEmail === "string" && customerEmail.includes("@") ? { receipt_email: customerEmail.trim() } : {}),
       metadata: {
         orderId,
