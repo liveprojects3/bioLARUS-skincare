@@ -102,7 +102,13 @@ function Inner({ amount, currency, storeName, paymentIntentId }: PayFormProps) {
 
   return (
     <form onSubmit={onSubmit} aria-label="Payment details" className="flex flex-col gap-6">
-      <PaymentElement options={{ layout: "tabs" }} onReady={() => setReady(true)} />
+      <PaymentElement
+        options={{
+          layout: "tabs",
+          paymentMethodOrder: ["card", "apple_pay", "google_pay", "us_bank_account", "cashapp"],
+        }}
+        onReady={() => setReady(true)}
+      />
 
       {error && (
         <p role="alert" className="rounded-card border border-ink px-4 py-3 text-[15px] font-medium">

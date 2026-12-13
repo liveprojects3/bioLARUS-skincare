@@ -1,4 +1,3 @@
-import { siteConfig } from "@/config/site";
 import { formatCents } from "@/lib/utils";
 import type { PayOrder } from "@/lib/gateway/payments";
 
@@ -48,8 +47,8 @@ export function OrderPanel({ order }: { order: PayOrder }) {
       </dl>
 
       <p className="mt-8 text-sm leading-relaxed text-on-dark/70">
-        This secure payment page is operated by {siteConfig.name} to collect payment for {store.name} orders. You are
-        paying for your {store.name} order, and {store.name}&rsquo;s terms, shipping and refund policies apply to it.
+        You are paying for your {store.name} order, and {store.name}&rsquo;s terms, shipping and refund policies apply to
+        it.
         {store.supportEmail && (
           <>
             {" "}
